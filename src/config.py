@@ -13,16 +13,16 @@ class Config:
     ### Model
     # model_path = None
     transformer_model_path = 'black-forest-labs/FLUX.2-klein-base-4B'
-    # load_path = '/home/ryn_mote/Misc/preferrence-adapter/logs/cautioned_Quimper_Namen/27000_ckpt/'
     load_path = None
 
     seed: int = 14
     # number of conditioning sample images with scores
     k: int = 32
 
-    sigma_mu: float = 3.03
+    sigma_mu: float = None
     fp32_training: bool = True
-    lora_rank: int = 0
+    lora_rank: int = False
+
     sample_teacher: bool = False
     just_inf_timesteps: bool = False
     # just_inf_timesteps will automatically already shift, 
@@ -34,16 +34,17 @@ class Config:
     quantize_model: bool = False
 
     ### Hparams
-    batch_size: int = 8
+    batch_size: int = 1
 
     # TODO add lr scheduler params here (right now: lower to .1 in 100 steps)
     lr: float = 1e-4
 
     # TODO add conditioning dropout rate
     #   and val guidance scale
-
     n_inference_steps: int = 40
 
+    # either use the cached prompt or the prompts from the data
+    use_cached_prompt: bool = False
     # mainly acts as attention sink, keeping in-domain
     use_prompt: str = 'The scene.'
     # teacher gives the input image back in most cases
@@ -53,15 +54,17 @@ class Config:
     ### Training
     epochs: int = 3000000000000
     max_steps: int = 1_000_000
-    max_val_steps: int = 128
+    max_val_steps: int = 8
 
     # this may break with LoRA teacher switching on/off
     # NOTE: running sans compile after reloading a ckpt may lead to an OOM
-    do_compile: bool = True
+    do_compile: bool = False
     device: str = 'cuda:0'
 
     # specifically for *mixed precision*
     # we parse torch dtypes to str on saving & then back on loading for simplicity
+
+    # TODO mixing fp32 & bfloat16 here...
     dtype: torch.dtype = field(default=torch.bfloat16, repr=False)
     activation_checkpointing: bool = True
 
@@ -70,18 +73,22 @@ class Config:
     val_data_path: str = '../preferrence-set-to-x/PAMELA/annotations/pamela_val_unseen.json'
     num_workers: int = 20
     # width & height side lengths
-    resolution: tuple[int, int] = (512, 512)
+    resolution: tuple[int, int] = (256, 256)
 
     ### Logging
     exp_name: str = None
     save_path: str = './'
-    freq: int = 1000 # how often we save/log/etc.
+    freq: int = 500 # how often we save/log/etc.
 
     # persona validation (src/metrics/persona_suite.py) at every validation; an empty list turns it off
     val_personas: list = field(default_factory=lambda: ['c06_food', 'c09_cinematic', 'c03_abstract'])
-    # TODO seeing identical outputs on these panels, so wonder if it may be seeding is broken?
     val_seeds: list = field(default_factory=lambda: [0, 1, ])
     val_tests: list = field(default_factory=lambda: ['T1'])
+
+
+
+
+
 
     def to_json(self, filename):
         # we don't want to mutate our actual class
