@@ -37,7 +37,7 @@ class Config:
     batch_size: int = 1
 
     # TODO add lr scheduler params here (right now: lower to .1 in 100 steps)
-    lr: float = 1e-4
+    lr: float = 2e-5
 
     # TODO add conditioning dropout rate
     #   and val guidance scale
@@ -53,12 +53,12 @@ class Config:
 
     ### Training
     epochs: int = 3000000000000
-    max_steps: int = 1_000_000
-    max_val_steps: int = 8
+    max_steps: int = 10_000
+    max_val_steps: int = 64
 
     # this may break with LoRA teacher switching on/off
     # NOTE: running sans compile after reloading a ckpt may lead to an OOM
-    do_compile: bool = False
+    do_compile: bool = True
     device: str = 'cuda:0'
 
     # specifically for *mixed precision*
@@ -77,6 +77,7 @@ class Config:
 
     ### Logging
     exp_name: str = None
+    # TODO max_ckpts to auto-clean checkpoints for longer runs
     save_path: str = './'
     freq: int = 500 # how often we save/log/etc.
 

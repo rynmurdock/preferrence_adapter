@@ -1,4 +1,10 @@
 
+
+##### Next up:
+[] cache negative prompt (any place where .zeros_like() would be on text prompts must be replaced)
+[] train only the adapter model, none of the DiT
+[] smaller adapter for even smaller-scale experiments
+
 [x] integrate preference prior + gaze-conditioned diffusion's relevant code
   [x] update training +
   [x] adapter architecture
@@ -17,10 +23,11 @@
   [x] scores + image embeds
     - can likely improve design here
   [] text prompt
-    - ensure text embeds come last so 0th first embed is always providing target score
   [] demographics
 
 [] val should show inputted images + their scores
+
+[] clean up ckpts as they save so max of K ckpts are kept
 
 [] qual eval
   [] pad & drop so that we could give just e.g. 2 images instead of four
