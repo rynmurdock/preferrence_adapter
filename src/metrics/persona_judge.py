@@ -5,6 +5,8 @@ if the image is further centre than 95% of the persona's training images.
 
 import torch
 from PIL import Image
+from pathlib import Path
+
 from metrics.clip_l import ClipL
 from personas import load_personas, image_groups
 
@@ -14,8 +16,9 @@ class PersonaJudge:
         """
         names: persona names to judge against
         """
+        root = f'{Path(root).resolve().parents[1]}'
         self.names, self.clip, self.root = list(names), ClipL(device), root
-        train = set(image_groups(['train']))
+        train = set(image_groups(root, splits=['train']))
         centres, thresholds = [], []
         for members in load_personas(self.names).values():
             X = self.embed([p for p in members if p in train])

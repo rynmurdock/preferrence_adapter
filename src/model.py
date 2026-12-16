@@ -170,13 +170,10 @@ class Zoo(torch.nn.Module):
         neg_scores = torch.ones_like(scores.clone())
         # set target to be a bad score
         neg_scores[:, 0] = 1
-        diff_neg_embeds = embeds + self.pipe.transformer.score_embedder(neg_scores)
 
         # pad so we can directly concat with our text embeddings now
         embeds = torch.nn.functional.pad(embeds, (7680-embeds.shape[-1], 0),)
-        diff_neg_embeds = torch.nn.functional.pad(diff_neg_embeds, 
-                                                  (7680-diff_neg_embeds.shape[-1], 0))
-        return embeds, diff_neg_embeds
+        return embeds
 
 
     @torch.no_grad()
@@ -203,10 +200,11 @@ class Zoo(torch.nn.Module):
             timesteps = timesteps.to(torch.float16)
             prompt_embeds = prompt_embeds.to(torch.float16) if prompt_embeds is not None else None
 
-        # account for text  first in sequence; sum for just the [B, L], make boolean
+        # account for text first in sequence; sum for just the [B, L], make boolean
         if latents_attention_mask is not None:
-            latents_attention_mask = latents_attention_mask.sum(-1)
+            latents_attention_mask = latents_attention_mask.sum(-1)            
             attention_mask = torch.concat([prompt_embeds_attn_mask, latents_attention_mask], -1) != 0.
+            attention_mask = attention_mask[:, self.config.k+1:]
 
         velocity = self.pipe.transformer(
                 hidden_states=latents,  # (B, image_seq_len, C)
@@ -231,24 +229,30 @@ class Zoo(torch.nn.Module):
                   width_height=None, 
                   generator=None,
                   n_inference_steps=4,
-                  diff_neg=None,):
+                  ):
         assert embeds.shape[0] == 1, f'Must be batch size of 1. {embeds.shape=}'
         width, height = self.config.resolution if not width_height else width_height
         offload_vae_back_to_cpu = False
+
+        # NOTE: we *need* an empty negative prompt for reasonable init
+        #   TODO but could use a negative score for it as well...
+        diff_neg_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, '', 
+                                                    embeds.device, 
+                                                    dtype=embeds.dtype)
+        diff_neg_embeds = torch.nn.functional.pad(diff_neg_embeds, 
+                                        [0, 0, embeds.shape[1]-diff_neg_embeds.shape[1], 0])
 
         # infer vae device from all params
         if any([p.device != torch.device('cuda:0') for p in self.pipe.vae.parameters()]):
             offload_vae_back_to_cpu = True
             self.pipe.vae = self.pipe.vae.to('cuda')
 
-        # we may use cfg on our cond image
-        self.pipe.config.is_distilled = False
         with torch.autocast(device_type='cuda', dtype=self.dtype):  # was fp16 by default; match training (bf16)
             image = self.pipe(
                 num_inference_steps=n_inference_steps,
                 guidance_scale=guidance_scale,
                 prompt_embeds=embeds,
-                negative_prompt_embeds=torch.zeros_like(embeds) if diff_neg is None else diff_neg,
+                negative_prompt_embeds=diff_neg_embeds,
                 height=height,
                 width=width,
                 generator=generator,
@@ -261,7 +265,7 @@ class Zoo(torch.nn.Module):
     def do_qual_val(self, pref_history_images, guidance_scale=5, 
                     sample_scores: list[list] = None, target_scores: list = None, 
                     save_images=False, n_inference_steps=50, seeds=None,
-                    step_n=None, use_diff_neg=False, text_prompt='A green dog.'):
+                    step_n=None, text_prompt='A green dog.'):
 
         # we do batch_size=1 evaluation for now
         if isinstance(pref_history_images[0], list):
@@ -285,13 +289,15 @@ class Zoo(torch.nn.Module):
                 sample_scores = sample_scores[0].numpy().tolist()
 
         scores = torch.tensor(target_scores + sample_scores)
-        semantic_embeds, diff_neg_embeds = self.enrich_with_preference_embedding(semantic_embeds, scores)
+        semantic_embeds = self.enrich_with_preference_embedding(semantic_embeds, scores)
+
         # NOTE we're just padding to max & seeing all
         if semantic_embeds.shape[1] < self.config.k:
             semantic_embeds = torch.nn.functional.pad(
                 semantic_embeds, (0, 0, 0, self.config.k + 1 - semantic_embeds.shape[1]))
         text_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, text_prompt, semantic_embeds.device, dtype=semantic_embeds.dtype)
-        # concatenate our preference embeds, truncate our text embeds to have 512 length
+
+        # # concatenate our preference embeds, truncate our text embeds to have 512 length
         semantic_embeds = torch.cat((semantic_embeds, text_embeds, ), 1)
 
         if seeds is None:
@@ -301,8 +307,7 @@ class Zoo(torch.nn.Module):
             width, height = self.config.resolution
             latent_seed_generator = torch.Generator(device="cuda").manual_seed(ind)
             image = self.inference(semantic_embeds, guidance_scale, (width, height),
-                                   latent_seed_generator, n_inference_steps, 
-                                   diff_neg=diff_neg_embeds if use_diff_neg else None)
+                                   latent_seed_generator, n_inference_steps, )
             if save_images:
                 logging.info(f'Saving at {self.config.log_dir}/{step_n}_latest_val_{ind}_{self.total_steps}.png')
                 image.save(f'{self.config.log_dir}/{step_n}_latest_val_{ind}_{self.total_steps}.png')
@@ -321,7 +326,7 @@ class Zoo(torch.nn.Module):
         target_embed = embeds.new_zeros(len(embeds), 1, embeds.shape[-1])
         embeds = torch.cat([target_embed, embeds], 1)
         scores = torch.cat([batch['target_scores'], batch['sample_scores']], 1)
-        embeds, _ = self.enrich_with_preference_embedding(embeds, scores)
+        embeds = self.enrich_with_preference_embedding(embeds, scores)
 
         text_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, batch['input_prompts'], embeds.device, dtype=embeds.dtype)
         # concatenate our preference embeds, truncate our text embeds to have 512 length
@@ -402,7 +407,7 @@ def get_model_and_tokenizer(path, device, dtype, seed, do_compile, config):
     from modeling.klein_batched_rope import batchify_transformer_rope
     transformer = batchify_transformer_rope(transformer)
 
-    pipe = Flux2KleinPipeline.from_pretrained("black-forest-labs/FLUX.2-klein-4B",
+    pipe = Flux2KleinPipeline.from_pretrained("black-forest-labs/FLUX.2-klein-base-4B",
                                               transformer=transformer,
                                               torch_dtype=dtype,
                                               # we'll put things onto cuda ourselves
@@ -445,8 +450,8 @@ def get_model_and_tokenizer(path, device, dtype, seed, do_compile, config):
     pipe.transformer = add_single_stream_embedding_adapter(pipe.transformer)
     
     pipe.transformer.adapter = pipe.transformer.adapter.to(dtype)
-    pipe.transformer.in_linear = pipe.transformer.in_linear.to(dtype)
-    pipe.transformer.out_linear = pipe.transformer.out_linear.to(dtype)
+    pipe.transformer.adapt_in_linear = pipe.transformer.adapt_in_linear.to(dtype)
+    pipe.transformer.adapt_adapt_out_linear = pipe.transformer.adapt_out_linear.to(dtype)
     pipe.transformer.score_embedder = pipe.transformer.score_embedder.to(dtype)
 
     pipe.transformer.cached_prompt = pipe.cached_prompt

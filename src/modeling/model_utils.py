@@ -49,11 +49,10 @@ class ScoreEmbedding(torch.nn.Module):
         self.embed_linear = torch.nn.Linear(5, out_dim,)
 
         self.ln = torch.nn.LayerNorm(time_embed_dim_out)
-        self.out_lin = torch.nn.Linear(time_embed_dim_out, time_embed_dim_out,)
+        self.out_lin = torch.nn.Linear(time_embed_dim_out, time_embed_dim_out, bias=False)
 
         with torch.no_grad():
             torch.nn.init.normal_(self.embed_linear.weight,)
-
 
 
     # TODO infer device, not default to cuda
@@ -133,11 +132,13 @@ class SemanticEmbedsKlein(torch.nn.Module):
         # following i1 (https://arxiv.org/abs/2606.11289)
         #   for reasonable depth+1
 
-        self.in_linear = torch.nn.Linear(7680, 512)
-        self.out_linear = torch.nn.Linear(512, out_dim)
+        self.adapt_in_linear = torch.nn.Linear(7680, 512)
+        self.adapt_out_linear = torch.nn.Linear(512, out_dim, bias=False)
         self.score_embedder = ScoreEmbedding()
         
-        # with torch.no_grad():
+        with torch.no_grad():
+            torch.nn.init.zeros_(self.adapt_out_linear.weight,)
+
         #     torch.nn.init.normal_(self.siglip_adapter[-1].weight, std=1)
 
 
@@ -149,12 +150,13 @@ class SemanticEmbedsKlein(torch.nn.Module):
 
         if not vanilla_forward:
             # single stream over enc hidden states (semantic embeddings)
-            txt_ids = kwargs['txt_ids']
+            temp_txt_ids = kwargs['txt_ids']
 
-            # we're juggling from text embeddings + pref embeddings -> just pref embeddings
-            sem_emb_rotary_embeds = self.orig_transformer.pos_embed(txt_ids[:, :self.k+1])
-            sem_states = kwargs['encoder_hidden_states'][:, :self.k+1]
-            sem_states = self.in_linear(sem_states.to(self.in_linear.weight.dtype))
+            # we're juggling from [pref embeddings, text embeddings] -> just pref embeddings -> text_embs + pref_embs
+            # TODO we could try to make the adapter contingent on both the text & semantic embeddings
+            sem_emb_rotary_embeds = self.orig_transformer.pos_embed(temp_txt_ids[:, :self.k+1])
+            sem_states = torch.clone(kwargs['encoder_hidden_states'])[:, :self.k+1]
+            sem_states = self.adapt_in_linear(sem_states.to(self.adapt_in_linear.weight.dtype))
             for a in self.adapter:
                 sem_states = a(
                     hidden_states=sem_states,
@@ -162,29 +164,18 @@ class SemanticEmbedsKlein(torch.nn.Module):
                     # NOTE we're just padding to max & seeing all
                     # joint_attention_kwargs={'attention_mask': prompt_embeds_attn_mask},
                     )
-            sem_states = self.out_linear(sem_states)
+            sem_states = self.adapt_out_linear(sem_states)
 
-            # then we put the semantic embeddings back after the text embeddings 
-            #   once we've done processing by the adapter
-            kwargs['encoder_hidden_states'][:, :self.k+1] = sem_states
-            hidden_states = kwargs['encoder_hidden_states']
+            # once we've done processing by the adapter
+            #   trim the semantic embeds
+            encoder_hidden_states = torch.clone(kwargs['encoder_hidden_states'])[:, self.k+1:]
+            # & add on semantic embeddings to last text embeddings
+            encoder_hidden_states[:, -self.k-1:] = encoder_hidden_states[:, -self.k-1:] + sem_states
 
-            # TODO update to always-512 version
-            
-            # # prepend our cached text prompt
-            # if not cached_prompt is None:
-            #     hidden_states = torch.cat([cached_prompt.repeat(len(hidden_states), 1, 1)[:, :32], 
-            #         hidden_states], 1)
-            #     # TODO `x+self.k+1`: x is our cached prompt truncation; don't hardcode
-            #     # TODO pull back in 512 is necessary
-            #     kwargs['txt_ids'] = self.cached_txt_ids[:, :32+self.k+1]
-            #     if not kwargs['joint_attention_kwargs'] is None:
-            #         att_mask = kwargs['joint_attention_kwargs']['attention_mask']
-            #         att_mask = torch.cat([torch.ones_like(att_mask)[:, :32] > 0, 
-            #             att_mask], 1)
-            #         kwargs['joint_attention_kwargs']['attention_mask'] = att_mask
-            
-            kwargs['encoder_hidden_states'] = hidden_states
+            # trim the text ids
+            kwargs['txt_ids'] = kwargs['txt_ids'][:, :-self.k-1]
+            # NOTE we account for the addition + trimming of our embeddings in model.py
+            kwargs['encoder_hidden_states'] = encoder_hidden_states
 
         if 'vanilla_forward' in kwargs: kwargs.pop('vanilla_forward')
         if 'prompt_embeds_attn_mask' in kwargs: kwargs.pop('prompt_embeds_attn_mask')
@@ -192,12 +183,17 @@ class SemanticEmbedsKlein(torch.nn.Module):
 
         out = self.orig_transformer(*args, **kwargs)
         return out
+    
+    def __getattr__(self, name):
+        try:
+            return super().__getattr__(name)          # nn.Module's own params/buffers/submodules
+        except AttributeError:
+            inner = super().__getattr__("orig_transformer")      # raises cleanly if not set yet (no recursion)
+            return getattr(inner, name)               # config, dtype, device, cache_context, enable_cache, load_lora_adapter, ...
+
 
 def add_single_stream_embedding_adapter(transformer):
     new_transformer = SemanticEmbedsKlein(transformer)
-
-    new_transformer.config = transformer.config
-    new_transformer.cache_context = transformer.cache_context
     return new_transformer
 
 

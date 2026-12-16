@@ -15,7 +15,7 @@ def load_personas(names=None, path=PERSONAS_FILE):
     return {n: P[n]['members'] for n in (names or P)}
 
 
-def image_groups(splits=SPLITS, root='PAMELA'):
+def image_groups(root, splits=SPLITS,):
     '''{image_path: PAMELA group label} over the given splits. The labels are noisy; we use them only to name groups.'''
     groups = {}
     for s in splits:
@@ -23,8 +23,8 @@ def image_groups(splits=SPLITS, root='PAMELA'):
             groups[r['image_path']] = r['image_metadata']['group']
     return groups
 
-def select_personas(min_heldout=32, data_path=None):
+def select_personas(data_path, min_heldout=32):
     '''Names of the personas with at least min_heldout held-out core images.'''
-    data_root = Path(data_path).resolve().parents[1] if data_path else None
-    train = set(image_groups(['train'], data_root))
+    data_root = f'{Path(data_path).resolve().parents[1]}'
+    train = set(image_groups(root=data_root, splits=['train']))
     return [n for n, m in load_personas().items() if sum(p not in train for p in m) >= min_heldout]

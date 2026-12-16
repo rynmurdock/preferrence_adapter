@@ -53,8 +53,8 @@ Setting up our logging directory at {log_dir} !
     # persona validation: histories and judge never change, so build them once
     if config.val_personas:
         from metrics.persona_suite import histories, generate, make_judge, hits_and_p
-        data_root = Path(config.data_path).resolve().parents[1]
-        val_H = {key: h for key, h in histories(config.val_personas, config.k, data_root).items() if key[0] in config.val_tests}
+        data_root = f'{Path(config.data_path).resolve().parents[1]}'
+        val_H = {key: h for key, h in histories(config.val_personas, config.k, data_root=data_root).items() if key[0] in config.val_tests}
         judge = make_judge(config.val_personas, config.device, config.data_path)
 
 
@@ -130,7 +130,7 @@ Training {len(trained_params)} torch modules
                 for i, qual_image in enumerate(qual_images):
                     writer.add_image(f'qual/sample_{i}', np.array(qual_image), total_inds, dataformats='HWC')
                 if config.val_personas:
-                    pers_images = generate(model, val_H, config.val_seeds, steps=config.n_inference_steps)
+                    pers_images = generate(model, val_H, config.val_seeds, data_root=data_root, steps=config.n_inference_steps)
                     keys = list(pers_images)
                     verdict = dict(zip(keys, judge([pers_images[k] for k in keys])[0]))
                     for test in config.val_tests:
