@@ -4,7 +4,6 @@ from tqdm import tqdm
 from copy import deepcopy
 
 from torchvision.transforms import functional as TF
-
 from diffusers import Flux2KleinPipeline
 from diffusers.models.transformers.transformer_flux2 import Flux2Transformer2DModel
 
@@ -35,7 +34,7 @@ def ids_encode_pad_mask_images(model, images, dtype):
             latent_ids.append(lat_ids[0])
             image_ids.append(imids[0])
             latents.append(model.pipe._pack_latents(latent)[0])
-            
+
         padded_latents = torch.nn.utils.rnn.pad_sequence(latents, batch_first=True,).squeeze(1)
         latents_there_mask = torch.nn.utils.rnn.pad_sequence([torch.ones_like(l) for l in latents], 
                                                             batch_first=True, ).squeeze(1) > 0
@@ -48,15 +47,6 @@ def get_loss(model, batch, images, config, dtype=None,):
     sample_teacher = config.sample_teacher
     dtype = model.dtype if not dtype else dtype
     with torch.no_grad():
-        # rng drop out inputs by sample
-        zeroing_mask = torch.rand((embeds.shape[0],)) < .1
-        embeds[zeroing_mask] = 0
-
-        # rng drop out inputs by token
-        # TODO decide on good options for long-tail low image counts
-        zeroing_mask = torch.rand((embeds.shape[0], embeds.shape[1])) < .2
-        embeds[zeroing_mask] = 0
-
         # now we do no masking on embeddings: we just pad to max
         prompt_embeds_attn_mask = torch.ones_like(
             torch.nn.utils.rnn.pad_sequence(
@@ -234,14 +224,6 @@ class Zoo(torch.nn.Module):
         width, height = self.config.resolution if not width_height else width_height
         offload_vae_back_to_cpu = False
 
-        # NOTE: we *need* an empty negative prompt for reasonable init
-        #   TODO but could use a negative score for it as well...
-        diff_neg_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, '', 
-                                                    embeds.device, 
-                                                    dtype=embeds.dtype)
-        diff_neg_embeds = torch.nn.functional.pad(diff_neg_embeds, 
-                                        [0, 0, embeds.shape[1]-diff_neg_embeds.shape[1], 0])
-
         # infer vae device from all params
         if any([p.device != torch.device('cuda:0') for p in self.pipe.vae.parameters()]):
             offload_vae_back_to_cpu = True
@@ -252,7 +234,7 @@ class Zoo(torch.nn.Module):
                 num_inference_steps=n_inference_steps,
                 guidance_scale=guidance_scale,
                 prompt_embeds=embeds,
-                negative_prompt_embeds=diff_neg_embeds,
+                negative_prompt_embeds=self.pipe.diff_neg_embeds,
                 height=height,
                 width=width,
                 generator=generator,
@@ -265,7 +247,7 @@ class Zoo(torch.nn.Module):
     def do_qual_val(self, pref_history_images, guidance_scale=5, 
                     sample_scores: list[list] = None, target_scores: list = None, 
                     save_images=False, n_inference_steps=50, seeds=None,
-                    step_n=None, text_prompt='A green dog.'):
+                    step_n=None, text_prompt=''):
 
         # we do batch_size=1 evaluation for now
         if isinstance(pref_history_images[0], list):
@@ -316,7 +298,7 @@ class Zoo(torch.nn.Module):
             images_out.append(image)
         return images_out
 
-    def process_inputs(self, batch):
+    def process_inputs(self, batch, training=False):
         # target score goes first
         # TODO for varying prompts, we should put the 
         #   prompt after the embeddings to keep 0th instance as target score
@@ -328,7 +310,20 @@ class Zoo(torch.nn.Module):
         scores = torch.cat([batch['target_scores'], batch['sample_scores']], 1)
         embeds = self.enrich_with_preference_embedding(embeds, scores)
 
-        text_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, batch['input_prompts'], embeds.device, dtype=embeds.dtype)
+        # NOTE: training sans any prompt!!!
+        text_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, ['']*len(batch['input_prompts']), embeds.device, dtype=embeds.dtype)
+
+        # text_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, batch['input_prompts'], embeds.device, dtype=embeds.dtype)
+
+        if training:
+            # drop text embedding at some rate
+            zeroing_mask = torch.rand((embeds.shape[0],)) < .1
+            text_embeds[zeroing_mask] = self.model.pipe.diff_neg_embeds.to(embeds.dtype)
+
+            # drop/zero preference embedding at some rate
+            zeroing_mask = torch.rand((embeds.shape[0],)) < .1
+            embeds[zeroing_mask] = 0
+
         # concatenate our preference embeds, truncate our text embeds to have 512 length
         embeds = torch.cat((embeds, text_embeds, ), 1)
         return embeds
@@ -442,6 +437,14 @@ def get_model_and_tokenizer(path, device, dtype, seed, do_compile, config):
                                                                                             config.teacher_use_prompt,
                                                                                             config.device,
                                                                                             dtype=dtype,)
+        # NOTE: we *need* an empty negative prompt for reasonable init
+        #   TODO but could use a negative score for it as well...
+        pipe.diff_neg_embeds, _ = get_prompt_embeds_txt_ids(pipe, '', 
+                                                    config.device, 
+                                                    dtype=dtype)
+        pipe.diff_neg_embeds = torch.nn.functional.pad(pipe.diff_neg_embeds, 
+                                        [0, 0, (config.k+1), 0])
+
     if config.use_cached_prompt:
         del pipe.text_encoder
         

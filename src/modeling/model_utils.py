@@ -156,6 +156,7 @@ class SemanticEmbedsKlein(torch.nn.Module):
             sem_emb_rotary_embeds = self.orig_transformer.pos_embed(temp_txt_ids[:, :self.k+1])
             sem_states = torch.clone(kwargs['encoder_hidden_states'])[:, :self.k+1]
             sem_states = self.adapt_in_linear(sem_states.to(self.adapt_in_linear.weight.dtype))
+
             for a in self.adapter:
                 sem_states = a(
                     hidden_states=sem_states,

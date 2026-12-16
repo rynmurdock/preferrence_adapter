@@ -11,7 +11,6 @@ from copy import deepcopy
 @dataclass
 class Config:
     ### Model
-    # model_path = None
     transformer_model_path = 'black-forest-labs/FLUX.2-klein-base-4B'
     load_path = None
 
@@ -21,7 +20,7 @@ class Config:
 
     sigma_mu: float = None
     fp32_training: bool = True
-    lora_rank: int = False
+    lora_rank: int = 4
 
     sample_teacher: bool = False
     just_inf_timesteps: bool = False
@@ -37,7 +36,7 @@ class Config:
     batch_size: int = 1
 
     # TODO add lr scheduler params here (right now: lower to .1 in 100 steps)
-    lr: float = 2e-5
+    lr: float = 1e-5
 
     # TODO add conditioning dropout rate
     #   and val guidance scale
@@ -85,8 +84,6 @@ class Config:
     val_personas: list = field(default_factory=lambda: ['c06_food', 'c09_cinematic', 'c03_abstract'])
     val_seeds: list = field(default_factory=lambda: [0, 1, ])
     val_tests: list = field(default_factory=lambda: ['T1'])
-
-
 
 
 

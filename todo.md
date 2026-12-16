@@ -1,8 +1,17 @@
 
 
 ##### Next up:
-[] cache negative prompt (any place where .zeros_like() would be on text prompts must be replaced)
-[] train only the adapter model, none of the DiT
+
+currently training sans prompt!!!
+
+[] multiple seeds for val
+
+[x] cache negative prompt 
+  [x] & use any place where .zeros_like() would be on text prompts in training
+[] `self.adapt_in_linear = torch.nn.Linear(7680, 256)` is quite bad; fix with padding
+
+[] setup eval prompt sensically (`green dog` is suboptimal here)
+
 [] smaller adapter for even smaller-scale experiments
 
 [x] integrate preference prior + gaze-conditioned diffusion's relevant code
