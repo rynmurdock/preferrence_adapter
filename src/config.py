@@ -20,7 +20,7 @@ class Config:
 
     sigma_mu: float = None
     fp32_training: bool = True
-    lora_rank: int = 4
+    lora_rank: int = None
 
     sample_teacher: bool = False
     just_inf_timesteps: bool = False
@@ -33,10 +33,10 @@ class Config:
     quantize_model: bool = False
 
     ### Hparams
-    batch_size: int = 1
+    batch_size: int = 2
 
     # TODO add lr scheduler params here (right now: lower to .1 in 100 steps)
-    lr: float = 1e-5
+    lr: float = 1e-4
 
     # TODO add conditioning dropout rate
     #   and val guidance scale
@@ -52,8 +52,8 @@ class Config:
 
     ### Training
     epochs: int = 3000000000000
-    max_steps: int = 10_000
-    max_val_steps: int = 64
+    max_steps: int = 50_000
+    val_steps: int = 64
 
     # this may break with LoRA teacher switching on/off
     # NOTE: running sans compile after reloading a ckpt may lead to an OOM

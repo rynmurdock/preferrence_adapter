@@ -4,8 +4,7 @@
 
 currently training sans prompt!!!
 
-[] multiple seeds for val
-
+[x] multiple seeds for val
 [x] cache negative prompt 
   [x] & use any place where .zeros_like() would be on text prompts in training
 [] `self.adapt_in_linear = torch.nn.Linear(7680, 256)` is quite bad; fix with padding

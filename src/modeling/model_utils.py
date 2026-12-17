@@ -121,23 +121,22 @@ class SemanticEmbedsKlein(torch.nn.Module):
         # TODO take in siglip config's embed size through its config
         self.adapter = torch.nn.ModuleList([
                 SemanticFlux2SingleTransformerBlock(
-                    dim=512,
-                    num_attention_heads=32,
+                    dim=256,
+                    num_attention_heads=8,
                     attention_head_dim=128,
-                    mlp_ratio=3,
+                    mlp_ratio=2,
                     eps=1e-7,
-                    bias=False,
                 )
             for _ in range(4)])
         # following i1 (https://arxiv.org/abs/2606.11289)
         #   for reasonable depth+1
 
-        self.adapt_in_linear = torch.nn.Linear(7680, 512)
-        self.adapt_out_linear = torch.nn.Linear(512, out_dim, bias=False)
+        self.adapt_in_linear = torch.nn.Linear(768, 256)
+        self.adapt_out_linear = torch.nn.Linear(256, out_dim)
         self.score_embedder = ScoreEmbedding()
         
-        with torch.no_grad():
-            torch.nn.init.normal_(self.adapt_out_linear.weight,)
+        # with torch.no_grad():
+        #     torch.nn.init.normal_(self.adapt_out_linear.weight,)
         #     torch.nn.init.normal_(self.siglip_adapter[-1].weight, std=1)
 
 
@@ -155,6 +154,8 @@ class SemanticEmbedsKlein(torch.nn.Module):
             # TODO we could try to make the adapter contingent on both the text & semantic embeddings
             sem_emb_rotary_embeds = self.orig_transformer.pos_embed(temp_txt_ids[:, :self.k+1])
             sem_states = torch.clone(kwargs['encoder_hidden_states'])[:, :self.k+1]
+            # slice off padding
+            sem_states = sem_states[:, :, -768:]
             sem_states = self.adapt_in_linear(sem_states.to(self.adapt_in_linear.weight.dtype))
 
             for a in self.adapter:
@@ -170,7 +171,7 @@ class SemanticEmbedsKlein(torch.nn.Module):
             #   trim the semantic embeds
             encoder_hidden_states = torch.clone(kwargs['encoder_hidden_states'])[:, self.k+1:]
             # & add on semantic embeddings to last text embeddings
-            encoder_hidden_states[:, -self.k-1:] = encoder_hidden_states[:, -self.k-1:] + sem_states
+            encoder_hidden_states[:, :self.k+1] = encoder_hidden_states[:, :self.k+1] + sem_states
 
             # trim the text ids
             kwargs['txt_ids'] = kwargs['txt_ids'][:, :-self.k-1]

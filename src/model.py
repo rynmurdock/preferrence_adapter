@@ -157,6 +157,7 @@ class Zoo(torch.nn.Module):
 
         embeds = embeds + self.pipe.transformer.score_embedder(scores)
 
+        # TODO use
         neg_scores = torch.ones_like(scores.clone())
         # set target to be a bad score
         neg_scores[:, 0] = 1
@@ -329,24 +330,27 @@ class Zoo(torch.nn.Module):
         return embeds
 
     @torch.no_grad()
-    def val(self, val_dataloader, max_val_steps, dtype, step_n=None, n_inference_steps=4):
-        logging.info(f'\nRunning validation for max {max_val_steps}\n')
+    def val(self, val_dataloader, val_steps, dtype, step_n=None, n_inference_steps=4):
+        logging.info(f'\nRunning validation for max {val_steps}\n')
         # fork_rng temporarily isolates changes
         with torch.random.fork_rng():
             # You can change the seed here locally
             torch.manual_seed(self.seed)
 
             losses = []
-            for index, batch in tqdm(enumerate(val_dataloader)):
-                if batch is None:
-                    continue
+            for _val_epoch in range(128): # 128 over `while True`
+                for batch in tqdm(val_dataloader):
+                    if batch is None:
+                        continue
 
-                target_images = batch['target_pixels']
-                loss, loss_logging_dict = get_loss(self, batch, target_images, 
-                                                   config=self.config,)
-                losses.append(loss.item())
-                if index >= max_val_steps:
-                    break
+                    target_images = batch['target_pixels']
+                    loss, loss_logging_dict = get_loss(self, batch, target_images, 
+                                                    config=self.config,)
+                    losses.append(loss.item())
+                    if len(losses) >= val_steps:
+                        break
+                if len(losses) >= val_steps:
+                                        break
             qual_images = self.do_qual_val(batch['sample_pixels'], 
                         save_images=True, n_inference_steps=n_inference_steps,
                         step_n=step_n)
