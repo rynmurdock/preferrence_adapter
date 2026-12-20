@@ -483,5 +483,5 @@ def get_optimizer_and_lr_sched(params, lr, config):
         optimizer = bnb.optim.PagedAdamW8bit(params, lr=lr)
     else:
         optimizer = torch.optim.AdamW(params, lr=lr)
-    scheduler = torch.optim.lr_scheduler.LinearLR(optimizer, end_factor=.5, total_iters=800)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=config.max_steps)
     return optimizer, scheduler
