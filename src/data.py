@@ -207,9 +207,6 @@ class ImageFolderSample(torch.utils.data.Dataset):
             user_history = self.samples[index]
             # sample k indices from user's ratings & one separate target
 
-            # preferred_inds = [i for i in range(len(sample)) if sample[i][1] > 3]
-
-
             # TODO pad cases where len(sample) < k / prepackage interactions
             # would want to do it at point of embeddings
             # so would need to return list of tensors/similar, not single tensor

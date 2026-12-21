@@ -12,7 +12,7 @@ from copy import deepcopy
 class Config:
     ### Model
     transformer_model_path = 'black-forest-labs/FLUX.2-klein-base-4B'
-    load_path = '/home/gabriel/rynmurdock/preferrence_adapter/logs/stageably_Tursha_Vulcanalial/50000_ckpt/'
+    load_path = '/home/gabriel/rynmurdock/preferrence_adapter/logs/stageably_Tursha_Vulcanalial/26000_ckpt/'
 
     seed: int = 14
     # number of conditioning sample images with scores

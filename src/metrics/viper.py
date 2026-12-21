@@ -5,6 +5,7 @@ python src/metrics/viper.py
 import torch
 import os
 from PIL import Image
+from tqdm import tqdm
 
 from peft import PeftModel
 from transformers import AutoProcessor, AutoModelForImageTextToText
@@ -24,9 +25,9 @@ def initialize_processor_and_model():
     model = AutoModelForImageTextToText.from_pretrained("HuggingFaceM4/idefics2-8b",
                                                         torch_dtype=torch.bfloat16, 
                                                         device_map='auto',
-                                                        max_memory={0: "8GiB", })
+                                                        max_memory={0: "4GiB", })
     model = PeftModel.from_pretrained(
-        model, "EPFL-VILAB/VPE-ViPer", device_map='auto', max_memory={0: "8GiB", }
+        model, "EPFL-VILAB/VPE-ViPer", device_map='auto', max_memory={0: "4GiB", }
     )
 
     return processor, model
@@ -42,7 +43,8 @@ def calculate_score(processor, model, context_images, query_image, ):
         prompt = prompt + "User:<image>Score for this image?<end_of_utterance>\n"
         prompt = prompt + "Assistant: +<end_of_utterance>\n"
 
-    inner_c_imgs.append(Image.open(query_image))
+    inner_c_imgs.append(Image.open(query_image).resize((448, 448))
+                        )
 
     prompt = prompt + "User:<image>Score for this image?<end_of_utterance>\n"
     prompt = prompt + "Assistant: "
@@ -62,8 +64,8 @@ def calculate_score(processor, model, context_images, query_image, ):
 def load_context_images(negative_images, positive_images):
     context_images = []
     for i in range(len(negative_images)):
-        context_images.append(Image.open(negative_images[i]))
-        context_images.append(Image.open(positive_images[i]))
+        context_images.append(Image.open(negative_images[i]).resize((448, 448)))
+        context_images.append(Image.open(positive_images[i]).resize((448, 448)))
 
     return context_images
 
@@ -94,30 +96,30 @@ if __name__ == "__main__":
             v_batch = next(val_dataloader_iter)
             
         negative_images, positive_images, positive_scores, negative_scores = [], [], [], []
-        five_image = None
+        high_im = None
         for score, img in zip(v_batch['sample_scores'][0], v_batch['sample_pixels'][0]):
             if score <= 2:
                 negative_images.append(img)
                 negative_scores.append(int(score))
             elif score >= 4:
-                # grab a beloved image if available & needed
-                if not five_image and score == 5:
-                    five_image = img
+                # grab a liked image if available & needed
+                if not high_im:
+                    high_im = img
                 else:
                     positive_images.append(img)
                     positive_scores.append(int(score))
 
-        if len(positive_images) >= 8 and len(negative_images) >= 8 and five_image:
+        if len(positive_images) >= 8 and len(negative_images) >= 8 and high_im:
             os.makedirs(f'{config.log_dir}/{evaled_images_ind}/', exist_ok=True, )
 
-            negative_images = negative_images[:8]
-            positive_images = positive_images[:8]
             for n, p, ind in zip(negative_images, positive_images, range(8)):
                 p.save(f'{config.log_dir}/{evaled_images_ind}/pos_{ind}.png')
                 n.save(f'{config.log_dir}/{evaled_images_ind}/neg_{ind}.png')
 
-            negative_scores = negative_scores[:8]
-            positive_scores = positive_scores[:8]
+            negative_images = negative_images[:config.k]
+            positive_images = positive_images[:config.k]
+            negative_scores = negative_scores[:config.k]
+            positive_scores = positive_scores[:config.k]
 
             pred_query_image = model.do_qual_val(negative_images+positive_images, 
                                                 sample_scores=negative_scores+positive_scores,
@@ -126,7 +128,7 @@ if __name__ == "__main__":
 
             # NOTE we could do a version where we match on <score at 3 should be middling match>
             #   but instead look for a score at 5 -> match of 1
-            gt_query_image = five_image
+            gt_query_image = high_im
             gt_query_image.save(f'{config.log_dir}/{evaled_images_ind}/target.png')
             # gt_query_image = v_batch['target_pixels'][0]
             evaled_images_ind += 1
@@ -134,16 +136,17 @@ if __name__ == "__main__":
     del model
     torch.cuda.empty_cache()
 
-    for ind in range(n_images_to_eval):
+    # TODO verify we can use AutoModelForImageTextToText in place of
+    #   deprecated AutoModelForImage2Seq
+    processor, model = initialize_processor_and_model()
+
+    for ind in tqdm(range(n_images_to_eval)):
         negative_images = [f'{config.log_dir}/{ind}/neg_{j}.png' for j in range(8)]
         positive_images = [f'{config.log_dir}/{ind}/pos_{j}.png' for j in range(8)]
         pred_query_image = f'{config.log_dir}/{ind}/pred.png'
         gt_query_image = f'{config.log_dir}/{ind}/target.png'
 
         context_images = load_context_images(negative_images, positive_images)
-        # TODO verify we can use AutoModelForImageTextToText in place of
-        #   deprecated AutoModelForImage2Seq
-        processor, model = initialize_processor_and_model()
         score = calculate_score(processor, model, context_images, pred_query_image, )
         gt_score = calculate_score(processor, model, context_images, gt_query_image, )
 

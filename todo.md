@@ -4,19 +4,6 @@
 
 currently training sans prompt!!!
 
-[x] multiple seeds for val
-[x] cache negative prompt 
-  [x] & use any place where .zeros_like() would be on text prompts in training
-[] `self.adapt_in_linear = torch.nn.Linear(7680, 256)` is quite bad; fix with padding
-
-[] setup eval prompt sensically (`green dog` is suboptimal here)
-
-[] smaller adapter for even smaller-scale experiments
-
-[x] integrate preference prior + gaze-conditioned diffusion's relevant code
-  [x] update training +
-  [x] adapter architecture
-[x] append adapter-processed semantic embeds to set pre-cached prompts (better initialization)
 
 ##### Experiments:
 [] lora, lr, etc.
@@ -32,6 +19,8 @@ currently training sans prompt!!!
     - can likely improve design here
   [] text prompt
   [] demographics
+
+[] setup eval prompt sensically (`green dog` is suboptimal here)
 
 [] val should show inputted images + their scores
 
@@ -50,4 +39,14 @@ auto-start tensorboard with launch script
 ##### Codebase improvements
 [] stash current .py files into logs each training run
 [] avoid storing e.g. both model.config.seed and model.seed
+
+
+##### Done
+
+[x] many others since deleted :)
+
+[x] multiple seeds for val
+[x] cache negative prompt 
+  [x] & use any place where .zeros_like() would be on text prompts in training
+[x] `self.adapt_in_linear = torch.nn.Linear(7680, 256)` is quite bad; fix with padding
 
