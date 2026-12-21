@@ -6,13 +6,9 @@ python scripts/inference.py
 import os
 import torch
 
-from pathlib import Path
 from PIL import Image
 
-import webbrowser
 import sys
-
-
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../src')))
 from model import get_model_and_tokenizer
 from config import Config

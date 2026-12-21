@@ -59,6 +59,7 @@ class ScoreEmbedding(torch.nn.Module):
     def forward(self, score, device='cuda', condition=None):
         # TODO don't snap to int; support N/A class
         # score - 1 so we are 0-indexed.
+        print(score)
         assert score.max() <= 5 and score.min() >= 1, (f'max ({score.max()}) must be < 5 '
                                                    f'and min ({score.min()}) must be > 0')
         score_one_hot = torch.nn.functional.one_hot(torch.Tensor(score-1).to(torch.long),

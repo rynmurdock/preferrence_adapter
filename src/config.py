@@ -12,7 +12,7 @@ from copy import deepcopy
 class Config:
     ### Model
     transformer_model_path = 'black-forest-labs/FLUX.2-klein-base-4B'
-    load_path = '/home/gabriel/rynmurdock/preferrence_adapter/logs/possesses_Adena_Vulcanalial/50000_ckpt/'
+    load_path = '/home/gabriel/rynmurdock/preferrence_adapter/logs/stageably_Tursha_Vulcanalial/50000_ckpt/'
 
     seed: int = 14
     # number of conditioning sample images with scores
@@ -36,7 +36,7 @@ class Config:
     batch_size: int = 2
 
     # TODO add lr scheduler params here (right now: lower to .1 in 100 steps)
-    lr: float = 2e-5
+    lr: float = 1e-5
 
     # TODO add conditioning dropout rate
     #   and val guidance scale
@@ -82,8 +82,8 @@ class Config:
 
     # persona validation (src/metrics/persona_suite.py) at every validation; an empty list turns it off
     val_personas: list = field(default_factory=lambda: ['c06_food', 'c09_cinematic', 'c03_abstract'])
-    val_seeds: list = field(default_factory=lambda: [0, 1, ])
-    val_tests: list = field(default_factory=lambda: ['T1'])
+    val_seeds: list = field(default_factory=lambda: [0, 1, 2])
+    val_tests: list = field(default_factory=lambda: ['T1', 'T2'])
 
 
 

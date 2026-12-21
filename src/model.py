@@ -216,7 +216,7 @@ class Zoo(torch.nn.Module):
     @torch.no_grad()
     def inference(self, 
                   embeds, 
-                  guidance_scale=5,
+                  guidance_scale=9,
                   width_height=None, 
                   generator=None,
                   n_inference_steps=4,
@@ -245,7 +245,7 @@ class Zoo(torch.nn.Module):
         return image
 
     @torch.no_grad()
-    def do_qual_val(self, pref_history_images, guidance_scale=5, 
+    def do_qual_val(self, pref_history_images, guidance_scale=9, 
                     sample_scores: list[list] = None, target_scores: list = None, 
                     save_images=False, n_inference_steps=50, seeds=None,
                     step_n=None, text_prompt=''):
@@ -264,13 +264,17 @@ class Zoo(torch.nn.Module):
         if target_scores is None:
             logging.warning(f'No target score provided -- setting to 5 (love)')
             target_scores = [5]
+
         if sample_scores is None:
             logging.warning(f'No scores provided -- giving 5s (love) on all')
             sample_scores = [5]*(semantic_embeds.shape[1]-1)
         else:
-            if isinstance(sample_scores[0], torch.Tensor): 
+            if isinstance(sample_scores[0], torch.Tensor):
+                assert len(sample_scores[0]) > 1
                 sample_scores = sample_scores[0].numpy().tolist()
 
+        assert isinstance(target_scores, list) and isinstance(sample_scores, list), f'{target_scores=} and {sample_scores=} must be lists'
+        print(target_scores, sample_scores)
         scores = torch.tensor(target_scores + sample_scores)
         semantic_embeds = self.enrich_with_preference_embedding(semantic_embeds, scores)
 
