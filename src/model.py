@@ -127,7 +127,6 @@ def get_loss(model, batch, images, config, dtype=None,):
     loss = loss.flatten(1).sum(1) / latents_there_mask.flatten(1).sum(1)
     loss = loss.mean()
 
-
     logging_dict = {'mse_loss': loss.item(),}
     return loss, logging_dict
 
@@ -216,7 +215,7 @@ class Zoo(torch.nn.Module):
     @torch.no_grad()
     def inference(self, 
                   embeds, 
-                  guidance_scale=7,
+                  guidance_scale=5,
                   width_height=None, 
                   generator=None,
                   n_inference_steps=4,
@@ -245,7 +244,7 @@ class Zoo(torch.nn.Module):
         return image
 
     @torch.no_grad()
-    def do_qual_val(self, pref_history_images, guidance_scale=7, 
+    def do_qual_val(self, pref_history_images, guidance_scale=5, 
                     sample_scores: list[list] = None, target_scores: list = None, 
                     save_images=False, n_inference_steps=50, seeds=None,
                     step_n=None, text_prompt=''):
@@ -274,7 +273,6 @@ class Zoo(torch.nn.Module):
                 sample_scores = sample_scores[0].numpy().tolist()
 
         assert isinstance(target_scores, list) and isinstance(sample_scores, list), f'{target_scores=} and {sample_scores=} must be lists'
-        print(target_scores, sample_scores)
         scores = torch.tensor(target_scores + sample_scores)
         semantic_embeds = self.enrich_with_preference_embedding(semantic_embeds, scores)
 
@@ -316,7 +314,7 @@ class Zoo(torch.nn.Module):
         embeds = self.enrich_with_preference_embedding(embeds, scores)
 
         # NOTE: training sans any prompt!!!
-        text_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, ['']*len(batch['input_prompts']), embeds.device, dtype=embeds.dtype)
+        text_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, batch['input_prompts'], embeds.device, dtype=embeds.dtype)
 
         # text_embeds, _ = get_prompt_embeds_txt_ids(self.pipe, batch['input_prompts'], embeds.device, dtype=embeds.dtype)
 
@@ -355,7 +353,7 @@ class Zoo(torch.nn.Module):
                         break
                 if len(losses) >= val_steps:
                                         break
-            qual_images = self.do_qual_val(batch['sample_pixels'], 
+            qual_images = self.do_qual_val(batch['sample_pixels'], text_prompt=batch['input_prompts'][0],
                         save_images=True, n_inference_steps=n_inference_steps,
                         step_n=step_n)
             return sum(losses) / len(losses), qual_images

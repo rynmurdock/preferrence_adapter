@@ -6,6 +6,11 @@ currently training sans prompt!!!
 
 
 ##### Experiments:
+[] variable-history training; how to drop in such a way that we cover the different history lengths U(4, 32)
+[] text conditioning; leave off for personas
+[] low-score CFG: same history or no history but with low (1) score
+
+
 [] lora, lr, etc.
 [] ablating a user ID conditioning with preferrence history conditioning
   - if performance is comparable, we've "solved" the cold start problem

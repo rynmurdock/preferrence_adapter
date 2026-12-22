@@ -12,7 +12,8 @@ from copy import deepcopy
 class Config:
     ### Model
     transformer_model_path = 'black-forest-labs/FLUX.2-klein-base-4B'
-    load_path = '/home/gabriel/rynmurdock/preferrence_adapter/logs/stageably_Tursha_Vulcanalial/26000_ckpt/'
+    load_path = None
+    # '/home/gabriel/rynmurdock/preferrence_adapter/logs/stageably_Tursha_Vulcanalial/26000_ckpt/'
 
     seed: int = 14
     # number of conditioning sample images with scores
@@ -36,7 +37,7 @@ class Config:
     batch_size: int = 2
 
     # TODO add lr scheduler params here (right now: lower to .1 in 100 steps)
-    lr: float = 1e-5
+    lr: float = 4e-5
 
     # TODO add conditioning dropout rate
     #   and val guidance scale
