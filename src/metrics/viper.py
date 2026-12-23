@@ -98,16 +98,19 @@ if __name__ == "__main__":
         negative_images, positive_images, positive_scores, negative_scores = [], [], [], []
         high_im = None
         high_sc = None
-        for score, img in zip(v_batch['sample_scores'][0], v_batch['sample_pixels'][0]):
+        for score, img, prompt in zip(v_batch['sample_scores'][0], v_batch['sample_pixels'][0], v_batch['sample_prompts'][0]):
             if score <= 2:
                 negative_images.append(img)
                 negative_scores.append(int(score))
             elif score >= 4:
                 # grab a liked image if available & needed
-                if not high_im: # TODO also provide score to model regardless
+                #   we don't use 'target_pixels' / 'input_prompts' keys 
+                #   because targets often are not high-scores 
+                #   (though we prioritize them here) in training.
+                if not high_im:
                     high_im = img
                     high_sc = score
-                    high_prompt = v_batch['input_prompts'][0]
+                    high_prompt = prompt
                 else:
                     positive_images.append(img)
                     positive_scores.append(int(score))
@@ -124,7 +127,6 @@ if __name__ == "__main__":
             negative_scores = negative_scores[:config.k]
             positive_scores = positive_scores[:config.k]
 
-            print(high_prompt)
             pred_query_image = model.do_qual_val(negative_images+positive_images, 
                                                 sample_scores=negative_scores+positive_scores,
                                                 target_scores=[high_sc],
