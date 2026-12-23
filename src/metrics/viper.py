@@ -27,7 +27,7 @@ def initialize_processor_and_model():
                                                         device_map='auto',
                                                         max_memory={0: "4GiB", })
     model = PeftModel.from_pretrained(
-        model, "EPFL-VILAB/VPE-ViPer", device_map='auto', max_memory={0: "4GiB", }
+        model, "EPFL-VILAB/Metric-ViPer", device_map='auto', max_memory={0: "4GiB", }
     )
 
     return processor, model

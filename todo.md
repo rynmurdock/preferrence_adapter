@@ -7,7 +7,9 @@ currently training sans prompt!!!
 
 ##### Experiments:
 [] variable-history training; how to drop in such a way that we cover the different history lengths U(4, 32)
-[] text conditioning; leave off for personas
+[x] text conditioning on
+  [] leave text off for personas, 
+  [] add in for viper & run viper for val.
 [] low-score CFG: same history or no history but with low (1) score
 
 
