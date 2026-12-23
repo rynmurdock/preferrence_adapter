@@ -12,8 +12,7 @@ from copy import deepcopy
 class Config:
     ### Model
     transformer_model_path = 'black-forest-labs/FLUX.2-klein-base-4B'
-    load_path = None
-    # '/home/gabriel/rynmurdock/preferrence_adapter/logs/stageably_Tursha_Vulcanalial/26000_ckpt/'
+    load_path = '/home/gabriel/rynmurdock/preferrence_adapter/logs/add-at-end-of-padding-with-text-many-meaning_Onley_Ixionian/50000_ckpt/'
 
     seed: int = 14
     # number of conditioning sample images with scores
@@ -58,7 +57,7 @@ class Config:
 
     # this may break with LoRA teacher switching on/off
     # NOTE: running sans compile after reloading a ckpt may lead to an OOM
-    do_compile: bool = True
+    do_compile: bool = False
     device: str = 'cuda:0'
 
     # specifically for *mixed precision*
