@@ -2,17 +2,17 @@
 
 ##### Next up:
 
-currently training sans prompt!!!
-
-
-##### Experiments:
+[] deterministic dataloaders
 [] variable-history training; how to drop in such a way that we cover the different history lengths U(4, 32)
+[x] discretize good/bad over [1, 5] -> dislike, no strong feelings, like
 [x] text conditioning on
-  [] leave text off for personas, 
-  [] add in for viper & run viper for val.
+  [x] leave text off for personas (this leads to ofc bad uncond results when training for cond)
+  [x] update viper
+  [] run viper in val.
 [] low-score CFG: same history or no history but with low (1) score
 
 
+##### Experiments:
 [] lora, lr, etc.
 [] ablating a user ID conditioning with preferrence history conditioning
   - if performance is comparable, we've "solved" the cold start problem

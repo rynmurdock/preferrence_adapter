@@ -58,6 +58,10 @@ class ScoreEmbedding(torch.nn.Module):
     # TODO infer device, not default to cuda
     def forward(self, score, device='cuda', condition=None):
         # TODO don't snap to int; support N/A class
+
+        # NOTE: now we discretize [1, 5] to dislike, middling, and liked
+        score = torch.clamp(score - 1, min=1, max=3)
+
         # score - 1 so we are 0-indexed.
         assert score.max() <= 5 and score.min() >= 1, (f'max ({score.max()}) must be < 5 '
                                                    f'and min ({score.min()}) must be > 0')
@@ -171,7 +175,7 @@ class SemanticEmbedsKlein(torch.nn.Module):
             #   trim the semantic embeds
             encoder_hidden_states = torch.clone(kwargs['encoder_hidden_states'])[:, self.k+1:]
             # & add on semantic embeddings to last text embeddings
-            encoder_hidden_states[:, -self.k-1:] = encoder_hidden_states[:, -self.k-1:] + sem_states
+            encoder_hidden_states[:, :self.k+1] = encoder_hidden_states[:, :self.k+1] + sem_states
 
             # trim the text ids
             kwargs['txt_ids'] = kwargs['txt_ids'][:, :-self.k-1]

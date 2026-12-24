@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../')))
 from model import get_model_and_tokenizer
 from data import get_dataloader
+from config import main_config as config
 
 def initialize_processor_and_model():
     processor = AutoProcessor.from_pretrained(
@@ -22,12 +23,13 @@ def initialize_processor_and_model():
         do_image_splitting=False
     )
 
+    # embed_tokens can be offloaded to cpu then is mishandled by auto device map, so we choose strange #s
     model = AutoModelForImageTextToText.from_pretrained("HuggingFaceM4/idefics2-8b",
                                                         torch_dtype=torch.bfloat16, 
                                                         device_map='auto',
-                                                        max_memory={0: "4GiB", })
+                                                        max_memory={0: "10GiB", })
     model = PeftModel.from_pretrained(
-        model, "EPFL-VILAB/Metric-ViPer", device_map='auto', max_memory={0: "4GiB", }
+        model, "EPFL-VILAB/Metric-ViPer", device_map='auto', max_memory={0: "10GiB", }
     )
 
     return processor, model
@@ -51,7 +53,7 @@ def calculate_score(processor, model, context_images, query_image, ):
 
     inputs = processor(text=prompt, images=inner_c_imgs, return_tensors="pt")
     # device is auto
-    # inputs = {k: v for k, v in inputs.items()}
+    inputs = {k: v.to("cuda:0") for k, v in inputs.items()}
 
     with torch.no_grad():
             outputs = model(**inputs)
@@ -69,14 +71,8 @@ def load_context_images(negative_images, positive_images):
 
     return context_images
 
-if __name__ == "__main__":
 
-    n_images_to_eval = 32
-    
-    from model import get_model_and_tokenizer
-    from config import main_config as config
-    config.log_dir = './logs/eval_scratch/'
-
+def generate_images(n_images_to_eval):
     os.makedirs(config.log_dir, exist_ok=True, )
     config.do_compile = False
     model = get_model_and_tokenizer(config.transformer_model_path, config.device, config.dtype, config.seed, False, config)
@@ -142,12 +138,13 @@ if __name__ == "__main__":
             evaled_images_ind += 1
 
     del model
-    torch.cuda.empty_cache()
 
+def score_images(n_images_to_eval):
     # TODO verify we can use AutoModelForImageTextToText in place of
     #   deprecated AutoModelForImage2Seq
     processor, model = initialize_processor_and_model()
 
+    score_differences = []
     for ind in tqdm(range(n_images_to_eval)):
         negative_images = [f'{config.log_dir}/{ind}/neg_{j}.png' for j in range(8)]
         positive_images = [f'{config.log_dir}/{ind}/pos_{j}.png' for j in range(8)]
@@ -159,6 +156,31 @@ if __name__ == "__main__":
         gt_score = calculate_score(processor, model, context_images, gt_query_image, )
 
         print(score, gt_score, f'{config.log_dir}/{ind}/')
+        score_differences.append(abs(score - gt_score))
+    print(score_differences)
+    print("Avg difference in score:", sum(score_differences)/len(score_differences))     
+
+
+def main(n_images_to_eval=32):
+    config.log_dir = './logs/eval_scratch/'
+
+    generate_images(n_images_to_eval)
+    torch.cuda.empty_cache()
+
+    score_images(n_images_to_eval)
+
+if __name__ == "__main__":
+    main()
+
+# add-at-end-of-padding-with-text-many-meaning_Onley_Ixionian 50000_ckpt
+# [-0.0546875, 0.125, 0.28125, -0.26953125, -0.015625, -0.00390625, -0.02734375, 0.03515625, -0.0859375, -0.01953125, -0.1484375, 0.080078125, 0.015625, -0.10546875, -0.005126953125, -0.30859375, -0.2421875, -0.04296875, -0.01953125, -0.84375, 0.0078125, -0.01953125, -0.298828125, 0.0234375, -0.05078125, -0.0703125, 0.11669921875, 0.01171875, 0.1484375, -0.1630859375, -0.0703125, -0.501953125]
+# (abs applied after-the-fact)
+# Avg abs difference in score: 0.13164520263671875
+
+# vanilla, sans lora/adapter:
+# [0.392578125, 0.09423828125, 0.26171875, 0.0859375, 0.0703125, 0.060546875, 0.0625, 0.00390625, 0.01171875, 0.43359375, 0.046875, 0.0703125, 0.234375, 0.11328125, 0.14453125, 0.171875, 0.2421875, 0.078125, 0.04296875, 0.154296875, 0.18212890625, 0.140625, 0.04296875, 0.34375, 0.40234375, 0.298828125, 0.01171875, 0.125, 0.03515625, 0.03515625, 0.01171875, 0.23828125]
+# Avg difference in score: 0.145111083984375
+
 
 
 

@@ -215,7 +215,7 @@ class Zoo(torch.nn.Module):
     @torch.no_grad()
     def inference(self, 
                   embeds, 
-                  guidance_scale=5,
+                  guidance_scale=8,
                   width_height=None, 
                   generator=None,
                   n_inference_steps=4,
@@ -244,7 +244,7 @@ class Zoo(torch.nn.Module):
         return image
 
     @torch.no_grad()
-    def do_qual_val(self, pref_history_images, guidance_scale=5, 
+    def do_qual_val(self, pref_history_images, guidance_scale=8, 
                     sample_scores: list[list] = None, target_scores: list = None, 
                     save_images=False, n_inference_steps=50, seeds=None,
                     step_n=None, text_prompt=''):

@@ -12,8 +12,9 @@ from copy import deepcopy
 class Config:
     ### Model
     transformer_model_path = 'black-forest-labs/FLUX.2-klein-base-4B'
-    load_path = '/home/gabriel/rynmurdock/preferrence_adapter/logs/add-at-end-of-padding-with-text-many-meaning_Onley_Ixionian/35500_ckpt/'
-
+    # load_path = '/home/gabriel/rynmurdock/preferrence_adapter/logs/add-at-end-of-padding-with-text-many-meaning_Onley_Ixionian/50000_ckpt/'
+    load_path = None
+    
     seed: int = 14
     # number of conditioning sample images with scores
     k: int = 32
@@ -36,7 +37,7 @@ class Config:
     batch_size: int = 2
 
     # TODO add lr scheduler params here (right now: lower to .1 in 100 steps)
-    lr: float = 4e-5
+    lr: float = 7e-5
 
     # TODO add conditioning dropout rate
     #   and val guidance scale
@@ -57,7 +58,7 @@ class Config:
 
     # this may break with LoRA teacher switching on/off
     # NOTE: running sans compile after reloading a ckpt may lead to an OOM
-    do_compile: bool = False
+    do_compile: bool = True
     device: str = 'cuda:0'
 
     # specifically for *mixed precision*
