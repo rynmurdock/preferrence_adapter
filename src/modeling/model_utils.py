@@ -139,8 +139,8 @@ class SemanticEmbedsKlein(torch.nn.Module):
         self.adapt_out_linear = torch.nn.Linear(256, out_dim)
         self.score_embedder = ScoreEmbedding()
         
-        # with torch.no_grad():
-        #     torch.nn.init.normal_(self.adapt_out_linear.weight,)
+        with torch.no_grad():
+            torch.nn.init.normal_(self.adapt_out_linear.weight, std=.7)
         #     torch.nn.init.normal_(self.siglip_adapter[-1].weight, std=1)
 
 

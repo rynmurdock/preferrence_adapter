@@ -21,7 +21,7 @@ class Config:
 
     sigma_mu: float = None
     fp32_training: bool = True
-    lora_rank: int = None
+    lora_rank: int = 16
 
     sample_teacher: bool = False
     just_inf_timesteps: bool = False

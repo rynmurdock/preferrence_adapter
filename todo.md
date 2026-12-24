@@ -4,6 +4,7 @@
 
 [] deterministic dataloaders
 [] variable-history training; how to drop in such a way that we cover the different history lengths U(4, 32)
+[] lora before/during for PAMELA mean aesthetics
 [x] discretize good/bad over [1, 5] -> dislike, no strong feelings, like
 [x] text conditioning on
   [x] leave text off for personas (this leads to ofc bad uncond results when training for cond)
